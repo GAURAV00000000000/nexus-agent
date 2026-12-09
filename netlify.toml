@@ -1,3 +1,6 @@
 [build]
 command = "python3 scripts/build_netlify.py"
 publish = "netlify-dist"
+
+[build.environment]
+NEXUS_BACKEND_URL = "https://nexus-agent-api-gtzx.onrender.com"

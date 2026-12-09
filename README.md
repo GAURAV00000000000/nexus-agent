@@ -51,9 +51,9 @@ Never commit `.env`, provider credentials, or the runtime database. For a live G
 
 The public demo uses **Netlify for the static Mission Control UI** and **Render for the Python/Tornado API**. The API requires `NEXUS_ACCESS_TOKEN` on a public interface. Do not commit access tokens or provider credentials.
 
-1. Import this repository into Netlify. Its `netlify.toml` builds and publishes the UI. The first build may fail until the API is deployed and `NEXUS_BACKEND_URL` is set; note the assigned Netlify site's final HTTPS origin.
+1. Import this repository into Netlify. Its `netlify.toml` builds and publishes the UI; note the assigned Netlify site's final HTTPS origin.
 2. Create a Render Blueprint from this repository's `render.yaml`. Set `NEXUS_ACCESS_TOKEN` to a strong private value and `NEXUS_ALLOWED_ORIGIN` to the exact Netlify origin (for example, `https://your-site.netlify.app`). Keep these values in Render's environment settings.
-3. After the Render API is deployed, copy its HTTPS origin into Netlify's `NEXUS_BACKEND_URL` build environment variable and redeploy the site.
+3. `netlify.toml` sets the public `NEXUS_BACKEND_URL` build variable to the current Render API origin. If that origin changes, update this non-secret value in `netlify.toml` or the Netlify build environment, then redeploy.
 4. Open the Netlify URL, enter the access token, and verify that the health panel and API-backed Mission Control views load. The Netlify build enables three-second polling; the local UI retains SSE.
 
 The static UI calls the API directly with a bearer token held only in the browser tab's `sessionStorage`. The API allows browser requests only from the configured `NEXUS_ALLOWED_ORIGIN`. Render's free web service can sleep while idle and has an ephemeral filesystem: first requests may be slow, and SQLite memory/run history can be lost when the service restarts or redeploys. This is suitable for a demo, not durable production storage. Add a persistent database and an always-on backend before relying on hosted memory or time-sensitive tasks.
