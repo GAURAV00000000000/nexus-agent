@@ -1,3 +1,6 @@
 [build]
-command = "python3 scripts/build_netlify.py"
-publish = "netlify-dist"
+  command = "python3 scripts/build_netlify.py"
+  publish = "netlify-dist"
+
+[build.environment]
+  PYTHON_VERSION = "3.13"

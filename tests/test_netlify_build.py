@@ -57,6 +57,28 @@ class NetlifyBuildTests(unittest.TestCase):
                 with self.subTest(url=url), self.assertRaises(ValueError):
                     build_site(static_dir, root / "published", url)
 
+    def test_build_succeeds_without_backend_url(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            static_dir = root / "source"
+            publish_dir = root / "published"
+            static_dir.mkdir()
+            (static_dir / "index.html").write_text(
+                '<script src="/static/runtime-config.js"></script>',
+                encoding="utf-8",
+            )
+            (static_dir / "app.js").write_text("init();", encoding="utf-8")
+            (static_dir / "styles.css").write_text("body {}", encoding="utf-8")
+
+            build_site(static_dir, publish_dir, "")
+
+            self.assertTrue((publish_dir / "index.html").is_file())
+            self.assertEqual(
+                (publish_dir / "static" / "app.js").read_text(encoding="utf-8"),
+                "init();",
+            )
+            self.assertFalse((publish_dir / "_redirects").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

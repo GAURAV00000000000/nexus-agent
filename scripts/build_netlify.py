@@ -36,8 +36,9 @@ def _backend_origin(value: str) -> str:
     return f"https://{parsed.netloc}"
 
 
-def build_site(static_dir: Path, publish_dir: Path, backend_url: str) -> None:
-    origin = _backend_origin(backend_url)
+def build_site(static_dir: Path, publish_dir: Path, backend_url: str = "") -> None:
+    backend_url = backend_url.strip()
+    origin = _backend_origin(backend_url) if backend_url else None
     index_file = static_dir / "index.html"
     if not index_file.is_file():
         raise FileNotFoundError(f"Static UI index was not found: {index_file}")
@@ -63,10 +64,14 @@ def build_site(static_dir: Path, publish_dir: Path, backend_url: str) -> None:
         'window.NEXUS_EVENT_MODE = "polling";\n',
         encoding="utf-8",
     )
-    (publish_dir / "_redirects").write_text(
-        f"/api/* {origin}/api/:splat 200\n",
-        encoding="utf-8",
-    )
+    if origin:
+        (publish_dir / "_redirects").write_text(
+            f"/api/* {origin}/api/:splat 200\n",
+            encoding="utf-8",
+        )
+        print(f"Configured API proxy redirect to {origin}")
+    else:
+        print("Notice: NEXUS_BACKEND_URL not set; API proxy redirect omitted.")
 
 
 def main() -> None:
