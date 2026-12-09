@@ -1,0 +1,22 @@
+# Secrets & local state
+.env
+.env.*
+!.env.example
+data/
+workspace/*
+!workspace/welcome.md
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+.coverage
+htmlcov/
+
+# OS & editor
+.DS_Store
+Thumbs.db

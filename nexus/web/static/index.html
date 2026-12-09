@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexusAgent — Autonomous AI Mission Control</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">N</div>
+        <div>
+          <div class="brand-title">NexusAgent</div>
+          <div class="brand-sub">Autonomous Control</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Primary navigation" role="tablist" aria-orientation="vertical">
+        <button id="mission-tab" class="nav-btn active" data-tab="mission" role="tab" tabindex="0" aria-selected="true" aria-controls="tab-mission">Mission Control</button>
+        <button id="tools-tab" class="nav-btn" data-tab="tools" role="tab" tabindex="-1" aria-selected="false" aria-controls="tab-tools">Tools &amp; Connectors</button>
+        <button id="memory-tab" class="nav-btn" data-tab="memory" role="tab" tabindex="-1" aria-selected="false" aria-controls="tab-memory">Long-Term Memory</button>
+        <button id="scheduler-tab" class="nav-btn" data-tab="scheduler" role="tab" tabindex="-1" aria-selected="false" aria-controls="tab-scheduler">Autonomous Scheduler</button>
+        <button id="settings-tab" class="nav-btn" data-tab="settings" role="tab" tabindex="-1" aria-selected="false" aria-controls="tab-settings">Providers &amp; Safety</button>
+      </nav>
+
+      <div class="sidebar-status" id="sidebarStatus">
+        <div class="status-pill"><span class="dot" id="sseDot"></span><span id="sseLabel">Connecting...</span></div>
+        <div class="meta-line" id="llmMeta" aria-live="polite">LLM: loading...</div>
+        <div class="meta-line" id="toolsMeta" aria-live="polite">Tools: --</div>
+      </div>
+
+      <div class="runs-history">
+        <div class="section-label">Recent Runs</div>
+        <div id="runsList" class="runs-list"></div>
+      </div>
+    </aside>
+
+    <main class="main" id="mainContent">
+      <!-- Pending Approvals Banner -->
+      <div id="approvalsBanner" class="approvals-banner hidden" role="alert" aria-live="assertive"></div>
+
+      <!-- TAB: MISSION CONTROL -->
+      <section id="tab-mission" class="tab-panel active" role="tabpanel" tabindex="0" aria-labelledby="mission-tab">
+        <header class="panel-header">
+          <div>
+            <h1>Autonomous Task Execution</h1>
+            <p>Give NexusAgent a multi-step goal. It plans, invokes tools, observes outcomes, and adapts dynamically.</p>
+          </div>
+        </header>
+
+        <form id="launchForm" class="launch-card">
+          <label for="goalInput">What should the agent accomplish?</label>
+          <textarea id="goalInput" rows="2" placeholder="e.g., Inspect the workspace, read config notes, and write an action report to summary.md"></textarea>
+          <div class="launch-actions">
+            <div class="quick-prompts">
+              <button type="button" class="chip" data-prompt="Inspect the workspace directory, check existing files, and write a detailed workspace_report.md">Workspace Audit</button>
+              <button type="button" class="chip" data-prompt="Read missing_notes.txt and if it does not exist, adapt by creating a starter notes.md and saving it to memory">Test Adaptive Recovery</button>
+              <button type="button" class="chip" data-prompt="Search memory for past tasks and summarize what tools are available">Recall &amp; Summarize</button>
+            </div>
+            <button type="submit" class="btn primary">Launch Autonomous Run</button>
+          </div>
+        </form>
+
+        <div id="activeRunBar" class="run-bar hidden">
+          <div>
+            <span class="badge" id="runStatusBadge">idle</span>
+            <strong id="runGoalTitle">No run selected</strong>
+            <span class="muted" id="runStats"></span>
+          </div>
+          <div class="run-bar-controls">
+            <label for="injectInput">New information</label>
+            <input id="injectInput" type="text" placeholder="Inject changing circumstance or update mid-run..." />
+            <button id="injectBtn" type="button" class="btn secondary">Adapt Mid-Run</button>
+            <button id="cancelRunBtn" type="button" class="btn danger">Cancel</button>
+          </div>
+        </div>
+
+        <div class="mission-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>Dynamic Plan</h2>
+              <span class="muted" id="planRevision">Rev 1</span>
+            </div>
+            <div id="planSteps" class="plan-steps empty-state">Launch or select a run to inspect its multi-step plan and adaptations.</div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Live Decision &amp; Tool Trace</h2>
+              <span class="muted" id="eventCount">0 events</span>
+            </div>
+            <div id="eventTrace" class="event-trace empty-state" aria-live="polite" aria-label="Live agent execution trace">Real-time thoughts, tool calls, reflections, and replanning events stream here.</div>
+          </div>
+        </div>
+
+        <div id="summaryCard" class="card hidden">
+          <div class="card-header"><h2>Final Verified Outcome</h2></div>
+          <pre id="runSummaryText" class="summary-pre"></pre>
+        </div>
+      </section>
+
+      <!-- TAB: TOOLS & CONNECTORS -->
+      <section id="tab-tools" class="tab-panel" role="tabpanel" tabindex="0" aria-labelledby="tools-tab">
+        <header class="panel-header">
+          <div>
+            <h1>Connected Tools &amp; External Integrations</h1>
+            <p>Every local tool, external connector, and custom HTTP webhook registered in the unified ToolRegistry.</p>
+          </div>
+        </header>
+
+        <div class="card">
+          <div class="card-header"><h2>Connection Health Map</h2></div>
+          <div id="connectorsGrid" class="connectors-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2>Register Custom Webhook Tool</h2></div>
+          <form id="customToolForm" class="grid-form">
+            <input id="ctName" required aria-label="Webhook tool name" placeholder="Tool name (e.g. trigger_deploy)" />
+            <input id="ctUrl" required aria-label="Webhook endpoint URL" placeholder="Endpoint URL (https://...)" />
+            <select id="ctMethod" aria-label="Webhook HTTP method">
+              <option value="POST">POST</option>
+              <option value="GET">GET</option>
+              <option value="PUT">PUT</option>
+            </select>
+            <input id="ctDesc" aria-label="Webhook tool description" placeholder="Description of what this webhook does" />
+            <button type="submit" class="btn primary">Connect Webhook Tool</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2>Registered Agent Tools</h2></div>
+          <div id="toolsTable" class="tools-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB: MEMORY -->
+      <section id="tab-memory" class="tab-panel" role="tabpanel" tabindex="0" aria-labelledby="memory-tab">
+        <header class="panel-header">
+          <div>
+            <h1>Persistent Long-Term Memory</h1>
+            <p>Facts, preferences, and outcomes recalled automatically before planning new tasks.</p>
+          </div>
+        </header>
+
+        <div class="card">
+          <form id="memoryForm" class="grid-form">
+            <input id="memKey" required aria-label="Memory key" placeholder="Memory key (e.g. preferred_report_format)" />
+            <input id="memValue" required aria-label="Memory value" placeholder="Memory value" />
+            <input id="memTags" aria-label="Memory tags" placeholder="Tags (comma-separated)" />
+            <button type="submit" class="btn primary">Store Memory</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Stored Memories</h2>
+            <input id="memSearch" type="search" aria-label="Filter memories" placeholder="Filter memories..." />
+          </div>
+          <div id="memoryList" class="memory-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB: SCHEDULER -->
+      <section id="tab-scheduler" class="tab-panel" role="tabpanel" tabindex="0" aria-labelledby="scheduler-tab">
+        <header class="panel-header">
+          <div>
+            <h1>Autonomous Background Scheduler</h1>
+            <p>Recurring goals that wake up automatically and execute multi-step workflows on your schedule.</p>
+          </div>
+        </header>
+
+        <div class="card">
+          <form id="scheduleForm" class="grid-form">
+            <input id="schedName" required aria-label="Schedule name" placeholder="Schedule name" />
+            <input id="schedGoal" required aria-label="Goal to run on schedule" placeholder="Autonomous goal to run" />
+            <input id="schedInterval" type="number" min="10" value="300" required aria-label="Schedule interval in seconds" placeholder="Interval (seconds)" />
+            <button type="submit" class="btn primary">Create Schedule</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2>Configured Schedules</h2></div>
+          <div id="scheduleList" class="schedule-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB: SETTINGS -->
+      <section id="tab-settings" class="tab-panel" role="tabpanel" tabindex="0" aria-labelledby="settings-tab">
+        <header class="panel-header">
+          <div>
+            <h1>Providers, Connectors &amp; Safety Guardrails</h1>
+            <p>Configure LLM APIs, external connector credentials, and approval policies. Changes take effect immediately.</p>
+          </div>
+        </header>
+
+        <form id="settingsForm" class="card settings-form">
+          <div class="settings-grid">
+            <label>Active LLM Provider
+              <select id="setProvider">
+                <option value="auto">Auto (Best configured key, else Demo)</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="openai">OpenAI / Compatible</option>
+                <option value="anthropic">Anthropic Claude</option>
+                <option value="ollama">Ollama Local</option>
+                <option value="demo">Demo Offline Planner</option>
+              </select>
+            </label>
+            <label>Model Override (optional)
+              <input id="setModel" placeholder="e.g. gemini-3.8-flash, gpt-6.2-sol, claude-sonnet-5-5" />
+            </label>
+            <label>Safety Policy
+              <select id="setSafety">
+                <option value="confirm_destructive">Confirm Destructive Actions (Recommended)</option>
+                <option value="strict">Strict (Approve all mutating &amp; external calls)</option>
+                <option value="auto">Full Autonomous (No approval pauses)</option>
+              </select>
+            </label>
+            <label>Max Steps per Run
+              <input id="setMaxSteps" type="number" min="2" max="50" />
+            </label>
+            <label>Gemini API Key
+              <input id="setGeminiKey" type="password" placeholder="Leave blank to keep existing" />
+            </label>
+            <label>OpenAI API Key
+              <input id="setOpenaiKey" type="password" placeholder="Leave blank to keep existing" />
+            </label>
+            <label>OpenAI Base URL
+              <input id="setOpenaiUrl" placeholder="https://api.openai.com/v1" />
+            </label>
+            <label>Anthropic API Key
+              <input id="setAnthropicKey" type="password" placeholder="Leave blank to keep existing" />
+            </label>
+            <label>Ollama Base URL
+              <input id="setOllamaUrl" placeholder="http://localhost:11434" />
+            </label>
+            <label>GitHub Token
+              <input id="setGithubToken" type="password" placeholder="Leave blank to keep existing" />
+            </label>
+            <label>Slack Webhook URL
+              <input id="setSlackUrl" type="password" placeholder="https://hooks.slack.com/services/..." />
+            </label>
+            <label>Discord Webhook URL
+              <input id="setDiscordUrl" type="password" placeholder="https://discord.com/api/webhooks/..." />
+            </label>
+            <label>SMTP Host
+              <input id="setSmtpHost" placeholder="smtp.gmail.com" />
+            </label>
+            <label>SMTP Port
+              <input id="setSmtpPort" type="number" placeholder="587" />
+            </label>
+            <label>SMTP User
+              <input id="setSmtpUser" placeholder="user@example.com" />
+            </label>
+            <label>SMTP Password
+              <input id="setSmtpPass" type="password" placeholder="Leave blank to keep existing" />
+            </label>
+          </div>
+          <div class="settings-footer">
+            <span id="settingsSavedMsg" class="muted"></span>
+            <button type="submit" class="btn primary">Save &amp; Reconnect Everything</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
