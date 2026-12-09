@@ -10,7 +10,7 @@ from scripts.build_netlify import build_site
 
 
 class NetlifyBuildTests(unittest.TestCase):
-    def test_build_copies_ui_and_configures_same_origin_api_proxy(self) -> None:
+    def test_build_copies_ui_and_configures_direct_api_access(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             static_dir = root / "source"
@@ -34,12 +34,11 @@ class NetlifyBuildTests(unittest.TestCase):
                 (publish_dir / "static" / "runtime-config.js").read_text(
                     encoding="utf-8"
                 ),
+                'window.NEXUS_API_BASE_URL = "https://nexus-api.run.app";\n'
+                'window.NEXUS_AUTH_MODE = "bearer";\n'
                 'window.NEXUS_EVENT_MODE = "polling";\n',
             )
-            self.assertEqual(
-                (publish_dir / "_redirects").read_text(encoding="utf-8"),
-                "/api/* https://nexus-api.run.app/api/:splat 200\n",
-            )
+            self.assertFalse((publish_dir / "_redirects").exists())
 
     def test_build_rejects_non_origin_backend_urls(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -53,6 +52,7 @@ class NetlifyBuildTests(unittest.TestCase):
                 "https://nexus-api.run.app/api",
                 "https://user@nexus-api.run.app",
                 "https://@nexus-api.run.app",
+                "https://<script>.example",
             ):
                 with self.subTest(url=url), self.assertRaises(ValueError):
                     build_site(static_dir, root / "published", url)

@@ -409,6 +409,7 @@ class TestProtectedWebAPI(AsyncHTTPTestCase):
         cfg = _make_temp_config(Path(self._tmp.name))
         cfg.host = "0.0.0.0"
         cfg.access_token = "test-access-token"
+        cfg.allowed_origin = "https://nexus-agent.netlify.app"
         self.runtime = NexusRuntime(config=cfg)
         return create_tornado_app(self.runtime)
 
@@ -453,6 +454,41 @@ class TestProtectedWebAPI(AsyncHTTPTestCase):
         authenticated = self.fetch("/api/settings", headers={"Cookie": cookie})
         self.assertEqual(authenticated.code, 200)
         self.assertNotIn("access_token", json.loads(authenticated.body)["settings"])
+
+    def test_cors_preflight_and_bearer_auth(self) -> None:
+        origin = "https://nexus-agent.netlify.app"
+        preflight = self.fetch(
+            "/api/settings",
+            method="OPTIONS",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization",
+            },
+        )
+        self.assertEqual(preflight.code, 204)
+        self.assertEqual(preflight.headers["Access-Control-Allow-Origin"], origin)
+        self.assertIn("Authorization", preflight.headers["Access-Control-Allow-Headers"])
+
+        authenticated = self.fetch(
+            "/api/settings",
+            headers={
+                "Origin": origin,
+                "Authorization": "Bearer test-access-token",
+            },
+        )
+        self.assertEqual(authenticated.code, 200)
+        self.assertEqual(authenticated.headers["Access-Control-Allow-Origin"], origin)
+
+        untrusted_origin = self.fetch(
+            "/api/settings",
+            headers={
+                "Origin": "https://untrusted.example",
+                "Authorization": "Bearer test-access-token",
+            },
+        )
+        self.assertEqual(untrusted_origin.code, 200)
+        self.assertNotIn("Access-Control-Allow-Origin", untrusted_origin.headers)
 
 
 if __name__ == "__main__":

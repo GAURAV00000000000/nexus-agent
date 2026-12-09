@@ -4,15 +4,31 @@ const state = {
   events: [],
 };
 
+const API_BASE_URL = String(window.NEXUS_API_BASE_URL || "").replace(/\/+$/, "");
+const USE_BEARER_AUTH = window.NEXUS_AUTH_MODE === "bearer";
+const ACCESS_TOKEN_KEY = "nexus_access_token";
+
 async function api(path, options = {}) {
   const { headers = {}, ...requestOptions } = options;
-  const res = await fetch(path, {
+  const requestHeaders = new Headers(headers);
+  if (requestOptions.body && !requestHeaders.has("Content-Type")) {
+    requestHeaders.set("Content-Type", "application/json");
+  }
+  if (USE_BEARER_AUTH) {
+    const token = window.sessionStorage.getItem(ACCESS_TOKEN_KEY);
+    if (token) requestHeaders.set("Authorization", `Bearer ${token}`);
+  }
+  const res = await fetch(`${API_BASE_URL}${path}`, {
     ...requestOptions,
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json", ...headers },
+    credentials: USE_BEARER_AUTH ? "omit" : "same-origin",
+    headers: requestHeaders,
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  if (!res.ok) {
+    const error = new Error(data.error || `HTTP ${res.status}`);
+    error.status = res.status;
+    throw error;
+  }
   return data;
 }
 
@@ -547,6 +563,16 @@ async function authenticate() {
   const { required } = await api("/api/auth");
   if (!required) return true;
 
+  if (USE_BEARER_AUTH && window.sessionStorage.getItem(ACCESS_TOKEN_KEY)) {
+    try {
+      await api("/api/settings");
+      return true;
+    } catch (error) {
+      if (error.status !== 401) throw error;
+      window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+    }
+  }
+
   while (true) {
     const token = window.prompt("Enter the NexusAgent access token to continue.");
     if (token === null) return false;
@@ -555,6 +581,9 @@ async function authenticate() {
         method: "POST",
         body: JSON.stringify({ token }),
       });
+      if (USE_BEARER_AUTH) {
+        window.sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
+      }
       return true;
     } catch (error) {
       window.alert(error.message);

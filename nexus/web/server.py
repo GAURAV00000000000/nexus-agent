@@ -28,12 +28,30 @@ class BaseAPIHandler(tornado.web.RequestHandler):
         self.set_header("X-Content-Type-Options", "nosniff")
         self.set_header("X-Frame-Options", "DENY")
         self.set_header("Referrer-Policy", "same-origin")
+        allowed_origin = self.runtime.config.allowed_origin
+        if allowed_origin and self.request.headers.get("Origin") == allowed_origin:
+            self.set_header("Access-Control-Allow-Origin", allowed_origin)
+            self.set_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+            self.set_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+            self.set_header("Vary", "Origin")
 
     def prepare(self) -> None:
         token = self.runtime.config.access_token
-        if not token or self.request.path == "/api/auth":
+        if (
+            not token
+            or self.request.path == "/api/auth"
+            or self.request.method == "OPTIONS"
+        ):
             return
+        authorization = self.request.headers.get("Authorization", "")
+        scheme, separator, bearer_token = authorization.partition(" ")
         supplied = self.get_cookie("nexus_auth", "")
+        if authorization:
+            supplied = (
+                bearer_token
+                if separator and scheme.lower() == "bearer"
+                else ""
+            )
         if not hmac.compare_digest(supplied.encode("utf-8"), token.encode("utf-8")):
             self.write_json({"error": "Authentication required."}, status=401)
 

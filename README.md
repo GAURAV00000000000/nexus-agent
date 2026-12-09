@@ -36,7 +36,7 @@ On macOS or Linux, activate the environment with `source .venv/bin/activate`; th
 
 NexusAgent calls model-provider APIs; it does not train or reproduce a frontier model. Set `NEXUS_PROVIDER=auto` and configure one API key in `.env`, or enter credentials in **Providers & Safety**. The model name can be overridden with `NEXUS_MODEL`. Use a model ID currently available to your provider account; catalogs, access, and pricing change over time.
 
-The current defaults are **Gemini 3.8 Flash**, **GPT-6.2 Sol**, and **Claude Sonnet 5.5**, selected from the providers' published model catalogs for tool-using workloads. Gemini 3.8 Flash is the default; Gemini 4 Neon is a higher-capability alternative but is paid-only according to the current Gemini pricing page. This is a practical starting point, not a claim that one model is best for every task; benchmark your own goals and costs. The provider adapters use different API features, so confirm a replacement model supports function/tool calling and check its price before switching.
+The project includes adapters for Gemini, OpenAI-compatible APIs, Anthropic, and Ollama. Provider model IDs, availability, and pricing change; choose a current model that supports function/tool calling and verify it with a small task before relying on it.
 
 - [Gemini models and function calling](https://ai.google.dev/gemini-api/docs/models)
 - [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing)
@@ -49,30 +49,16 @@ Never commit `.env`, provider credentials, or the runtime database. For a live G
 
 ## Public deployment
 
-The app requires an access token when it binds to a non-local interface. Generate a strong token and store it, together with any provider key, in Google Cloud Secret Manager. Do not put secret values in Git or in deployment command history.
+The public demo uses **Netlify for the static Mission Control UI** and **Render for the Python/Tornado API**. The API requires `NEXUS_ACCESS_TOKEN` on a public interface. Do not commit access tokens or provider credentials.
 
-### Netlify UI with a Cloud Run API
+1. Import this repository into Netlify. Its `netlify.toml` builds and publishes the UI. The first build may fail until the API is deployed and `NEXUS_BACKEND_URL` is set; note the assigned Netlify site's final HTTPS origin.
+2. Create a Render Blueprint from this repository's `render.yaml`. Set `NEXUS_ACCESS_TOKEN` to a strong private value and `NEXUS_ALLOWED_ORIGIN` to the exact Netlify origin (for example, `https://your-site.netlify.app`). Keep these values in Render's environment settings.
+3. After the Render API is deployed, copy its HTTPS origin into Netlify's `NEXUS_BACKEND_URL` build environment variable and redeploy the site.
+4. Open the Netlify URL, enter the access token, and verify that the health panel and API-backed Mission Control views load. The Netlify build enables three-second polling; the local UI retains SSE.
 
-The Python/Tornado API stays on Cloud Run; Netlify serves the static Mission Control UI and proxies `/api/*` to that service. The Netlify build requires `NEXUS_BACKEND_URL` to be set to the HTTPS origin of the deployed Cloud Run service. The build script validates that value and creates the proxy rule. Because Netlify proxy rewrites have a 26-second timeout, the Netlify UI polls for updates every three seconds instead of opening the local SSE stream; local runs retain SSE.
+The static UI calls the API directly with a bearer token held only in the browser tab's `sessionStorage`. The API allows browser requests only from the configured `NEXUS_ALLOWED_ORIGIN`. Render's free web service can sleep while idle and has an ephemeral filesystem: first requests may be slow, and SQLite memory/run history can be lost when the service restarts or redeploys. This is suitable for a demo, not durable production storage. Add a persistent database and an always-on backend before relying on hosted memory or time-sensitive tasks.
 
-Import this repository into Netlify after the Cloud Run service is deployed, set `NEXUS_BACKEND_URL` in the site’s build environment, and deploy. The `netlify.toml` file supplies the build command and publish directory. Keep `NEXUS_ACCESS_TOKEN` and provider credentials only in Cloud Run Secret Manager.
-
-Create secrets in Secret Manager, then deploy from this directory:
-
-```powershell
-gcloud run deploy nexus-agent `
-  --source . `
-  --region YOUR_REGION `
-  --allow-unauthenticated `
-  --set-secrets NEXUS_ACCESS_TOKEN=nexus-access-token:latest,GEMINI_API_KEY=gemini-api-key:latest `
-  --max-instances 1
-```
-
-Cloud Run's `PORT` is used automatically. The image build excludes `.env`, Git metadata, databases, workspace contents, caches, and tests via `.dockerignore`. The public page will request the access token before loading the agent controls. Confirm the deployment works from a private browser window and on mobile data before sharing its URL.
-
-`gcloud` authentication, project/billing setup, Secret Manager secrets, and deployment are account-specific and must be completed by the project owner. Vercel and Netlify are listed in the handbook, but this Python/Tornado app is configured for Cloud Run.
-
-The SQLite database is suitable for local development and a single-instance demo. Cloud Run's container filesystem is ephemeral, so its memory and run history are not durable across instance replacement or redeploy; use persistent managed storage before relying on hosted memory.
+The Dockerfile reads the hosting platform's `PORT` and binds to `0.0.0.0`. Hosted secrets belong in the provider's secret/environment manager; do not put them in Git, build variables, or command history. Verify the app from a private browser window before sharing its URL.
 
 ## PromptWars readiness checklist
 
@@ -82,4 +68,4 @@ The participant handbook asks for:
 - A public deployment on Cloud Run, Vercel, or Netlify.
 - A public LinkedIn post that names Challenge 1, explains the fit, names the Google tools actually used (including Antigravity), and links to the live app.
 
-Before sharing, replace the remaining placeholders in [LINKEDIN_POST.md](./LINKEDIN_POST.md), deploy the app, and confirm it is accessible without exposing its access token. The public source repository is https://github.com/GAURAV00000000000/nexus-agent; a public deployment URL is not configured yet.
+Before sharing, replace the remaining placeholders in [LINKEDIN_POST.md](./LINKEDIN_POST.md), deploy the app, and confirm the public UI and API work without exposing the access token. The public source repository is https://github.com/GAURAV00000000000/nexus-agent.

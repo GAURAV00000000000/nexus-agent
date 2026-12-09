@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: nexus-agent-api
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/auth
+    envVars:
+      - key: NEXUS_HOST
+        value: 0.0.0.0
+      - key: NEXUS_PROVIDER
+        value: demo
+      - key: NEXUS_SAFETY_MODE
+        value: confirm_destructive
+      - key: NEXUS_ACCESS_TOKEN
+        sync: false
+      - key: NEXUS_ALLOWED_ORIGIN
+        sync: false

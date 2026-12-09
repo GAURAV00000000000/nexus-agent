@@ -6,6 +6,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -48,6 +49,7 @@ class NexusConfig:
     safety_mode: str = "confirm_destructive"  # auto | confirm_destructive | strict
     host: str = "127.0.0.1"
     port: int = 8765
+    allowed_origin: str = ""
     max_steps: int = 18
     command_timeout_sec: int = 45
 
@@ -78,6 +80,7 @@ class NexusConfig:
             safety_mode=os.getenv("NEXUS_SAFETY_MODE", "confirm_destructive").strip().lower(),
             host=os.getenv("NEXUS_HOST", "0.0.0.0" if os.getenv("PORT") else "127.0.0.1").strip(),
             port=int(os.getenv("PORT") or os.getenv("NEXUS_PORT", "8765")),
+            allowed_origin=cls._https_origin(os.getenv("NEXUS_ALLOWED_ORIGIN", "")),
             max_steps=int(os.getenv("NEXUS_MAX_STEPS", "18")),
             command_timeout_sec=int(os.getenv("NEXUS_COMMAND_TIMEOUT", "45")),
             github_token=os.getenv("GITHUB_TOKEN", "").strip(),
@@ -91,6 +94,29 @@ class NexusConfig:
         )
         cfg.ensure_dirs()
         return cfg
+
+    @staticmethod
+    def _https_origin(value: str) -> str:
+        """Validate and normalize the optional browser origin allowed by CORS."""
+        value = value.strip()
+        if not value:
+            return ""
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme != "https"
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError("NEXUS_ALLOWED_ORIGIN must be an HTTPS origin without a path.")
+        try:
+            parsed.port
+        except ValueError as exc:
+            raise ValueError("NEXUS_ALLOWED_ORIGIN contains an invalid port.") from exc
+        return f"https://{parsed.netloc.lower()}"
 
     def ensure_dirs(self) -> None:
         """Ensure workspace and database parent directories exist."""

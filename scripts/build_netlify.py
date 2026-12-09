@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import re
+import json
 import shutil
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -19,6 +21,7 @@ def _backend_origin(value: str) -> str:
     if (
         parsed.scheme != "https"
         or not parsed.hostname
+        or not re.fullmatch(r"[A-Za-z0-9.-]+", parsed.hostname)
         or parsed.username is not None
         or parsed.password is not None
         or parsed.path not in {"", "/"}
@@ -33,7 +36,7 @@ def _backend_origin(value: str) -> str:
         parsed.port
     except ValueError as exc:
         raise ValueError("NEXUS_BACKEND_URL contains an invalid port.") from exc
-    return f"https://{parsed.netloc}"
+    return f"https://{parsed.netloc.lower()}"
 
 
 def build_site(static_dir: Path, publish_dir: Path, backend_url: str) -> None:
@@ -60,11 +63,14 @@ def build_site(static_dir: Path, publish_dir: Path, backend_url: str) -> None:
             shutil.copy2(source, destination)
 
     (asset_dir / "runtime-config.js").write_text(
-        'window.NEXUS_EVENT_MODE = "polling";\n',
-        encoding="utf-8",
-    )
-    (publish_dir / "_redirects").write_text(
-        f"/api/* {origin}/api/:splat 200\n",
+        "\n".join(
+            (
+                f"window.NEXUS_API_BASE_URL = {json.dumps(origin)};",
+                'window.NEXUS_AUTH_MODE = "bearer";',
+                'window.NEXUS_EVENT_MODE = "polling";',
+                "",
+            )
+        ),
         encoding="utf-8",
     )
 
