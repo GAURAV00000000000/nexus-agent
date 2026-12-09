@@ -76,4 +76,4 @@ The participant handbook asks for:
 - A public deployment on Cloud Run, Vercel, or Netlify.
 - A public LinkedIn post that names Challenge 1, explains the fit, names the Google tools actually used (including Antigravity), and links to the live app.
 
-Before sharing, replace placeholders in [LINKEDIN_POST.md](./LINKEDIN_POST.md), create and verify the public repository, deploy the app, and confirm the repository is below the size limit. No repository remote or public deployment URL is configured in this checkout yet.
+Before sharing, replace the remaining placeholders in [LINKEDIN_POST.md](./LINKEDIN_POST.md), deploy the app, and confirm it is accessible without exposing its access token. The public source repository is https://github.com/GAURAV00000000000/nexus-agent; a public deployment URL is not configured yet.

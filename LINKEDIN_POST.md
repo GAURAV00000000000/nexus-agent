@@ -10,7 +10,7 @@ Replace the bracketed fields after the repository and public demo are ready. Kee
 >
 > Live demo: [add the public deployment URL]
 >
-> Source: [add the public GitHub `.git` URL]
+> Source: https://github.com/GAURAV00000000000/nexus-agent.git
 >
 > #PromptWars #AutonomousSystems #GoogleAntigravity #BuildWithAI
 
