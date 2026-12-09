@@ -504,6 +504,45 @@ function connectSSE() {
   };
 }
 
+function connectPolling() {
+  const dot = document.getElementById("sseDot");
+  const label = document.getElementById("sseLabel");
+  const completedRuns = new Map(
+    state.runs.map((run) => [run.id, Boolean(run.completed_at)]),
+  );
+  let polling = false;
+
+  const poll = async () => {
+    if (polling) return;
+    polling = true;
+    try {
+      await refreshRuns();
+      if (state.selectedRunId) await selectRun(state.selectedRunId);
+      await refreshApprovals();
+
+      const completedNewRun = state.runs.some((run) => {
+        const wasCompleted = completedRuns.get(run.id) || false;
+        completedRuns.set(run.id, Boolean(run.completed_at));
+        return !wasCompleted && Boolean(run.completed_at);
+      });
+      if (completedNewRun) {
+        await Promise.all([refreshMemories(), refreshHealth()]);
+      }
+
+      dot.classList.add("online");
+      label.textContent = "Updates every 3 seconds";
+    } catch (error) {
+      dot.classList.remove("online");
+      label.textContent = `Polling error: ${error.message}`;
+    } finally {
+      polling = false;
+    }
+  };
+
+  void poll();
+  window.setInterval(() => void poll(), 3000);
+}
+
 async function authenticate() {
   const { required } = await api("/api/auth");
   if (!required) return true;
@@ -538,7 +577,11 @@ async function init() {
       refreshSchedules(),
       loadSettings(),
     ]);
-    connectSSE();
+    if (window.NEXUS_EVENT_MODE === "polling") {
+      connectPolling();
+    } else {
+      connectSSE();
+    }
   } catch (error) {
     document.getElementById("sseLabel").textContent = `Unable to load Mission Control: ${error.message}`;
   }

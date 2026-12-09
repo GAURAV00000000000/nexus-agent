@@ -51,6 +51,12 @@ Never commit `.env`, provider credentials, or the runtime database. For a live G
 
 The app requires an access token when it binds to a non-local interface. Generate a strong token and store it, together with any provider key, in Google Cloud Secret Manager. Do not put secret values in Git or in deployment command history.
 
+### Netlify UI with a Cloud Run API
+
+The Python/Tornado API stays on Cloud Run; Netlify serves the static Mission Control UI and proxies `/api/*` to that service. The Netlify build requires `NEXUS_BACKEND_URL` to be set to the HTTPS origin of the deployed Cloud Run service. The build script validates that value and creates the proxy rule. Because Netlify proxy rewrites have a 26-second timeout, the Netlify UI polls for updates every three seconds instead of opening the local SSE stream; local runs retain SSE.
+
+Import this repository into Netlify after the Cloud Run service is deployed, set `NEXUS_BACKEND_URL` in the site’s build environment, and deploy. The `netlify.toml` file supplies the build command and publish directory. Keep `NEXUS_ACCESS_TOKEN` and provider credentials only in Cloud Run Secret Manager.
+
 Create secrets in Secret Manager, then deploy from this directory:
 
 ```powershell

@@ -16,6 +16,7 @@ venv/
 *.egg-info/
 .coverage
 htmlcov/
+netlify-dist/
 
 # OS & editor
 .DS_Store
